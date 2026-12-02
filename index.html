@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Daily Tracker</title>
+<meta name="theme-color" content="#0e7490">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Daily">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-512.png">
+<style>
+  :root {
+    --bg: #f4f7f8; --card: #ffffff; --text: #10212b; --muted: #5f7480;
+    --line: #dde5e9; --accent: #0e7490; --accent-soft: #d6eef3; --done: #0e7490;
+    --empty: #e6ecef; --danger: #b42318;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0c1418; --card: #142128; --text: #e7f0f3; --muted: #90a6b0;
+      --line: #22343d; --accent: #38bdd8; --accent-soft: #123843; --done: #38bdd8;
+      --empty: #1d2d35; --danger: #f97066;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    padding: env(safe-area-inset-top) 0 calc(76px + env(safe-area-inset-bottom));
+    min-height: 100vh;
+  }
+  main { max-width: 520px; margin: 0 auto; padding: 12px 16px 24px; }
+  h1 { font-size: 28px; margin: 8px 0 4px; letter-spacing: -0.02em; }
+  h2 { font-size: 17px; margin: 24px 0 10px; }
+  .muted { color: var(--muted); }
+  .view { display: none; } .view.active { display: block; }
+
+  /* Today */
+  .datebar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 16px; }
+  .datebar button { background: var(--card); border: 1px solid var(--line); color: var(--text);
+    width: 44px; height: 44px; border-radius: 12px; font-size: 20px; }
+  .datebar button:disabled { opacity: .35; }
+  .datebar .label { text-align: center; flex: 1; }
+  .datebar .label b { display: block; font-size: 18px; }
+  .datebar .label span { font-size: 13px; color: var(--muted); }
+  .progress { height: 8px; background: var(--empty); border-radius: 99px; overflow: hidden; margin-bottom: 16px; }
+  .progress div { height: 100%; background: var(--accent); width: 0; transition: width .25s; }
+  .habits { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .habit { background: var(--card); border: 2px solid var(--line); border-radius: 18px; padding: 18px 12px;
+    text-align: center; cursor: pointer; user-select: none; transition: transform .08s, background .15s, border-color .15s;
+    color: var(--text); font: inherit; }
+  .habit:active { transform: scale(.97); }
+  .habit .emoji { font-size: 38px; display: block; line-height: 1.1; }
+  .habit .name { font-weight: 600; margin-top: 6px; display: block; }
+  .habit .check { font-size: 13px; color: var(--muted); display: block; margin-top: 2px; }
+  .habit.on { background: var(--accent-soft); border-color: var(--accent); }
+  .habit.on .check { color: var(--accent); font-weight: 600; }
+  .habit .week { display: flex; justify-content: center; gap: 4px; margin-top: 10px; flex-wrap: wrap; }
+  .habit .week i { width: 8px; height: 8px; border-radius: 50%; background: var(--empty); display: block; }
+  .habit .week i.on { background: var(--accent); }
+  .habit .wk { font-size: 12px; color: var(--muted); display: block; margin-top: 4px; }
+  .habit.met .wk { color: var(--accent); font-weight: 600; }
+  .banner { background: var(--card); border: 1px solid var(--accent); border-radius: 14px; padding: 12px 14px; margin-bottom: 14px; }
+  .banner p { margin: 0 0 10px; font-size: 14px; }
+  .banner .row { display: flex; gap: 8px; }
+  .banner button { flex: 1; padding: 9px 6px; border-radius: 10px; border: 1px solid var(--line); background: var(--card);
+    color: var(--text); font: inherit; font-size: 14px; font-weight: 600; }
+  .banner button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  textarea { width: 100%; min-height: 110px; border-radius: 14px; border: 1px solid var(--line); background: var(--card);
+    color: var(--text); padding: 12px; font: inherit; resize: vertical; }
+  .saved { font-size: 13px; color: var(--muted); height: 18px; margin-top: 4px; }
+
+  /* Stats */
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; }
+  .stat .top { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+  .stat .big { font-size: 28px; font-weight: 700; margin-top: 6px; }
+  .stat .sub { font-size: 13px; color: var(--muted); }
+  .seg { display: flex; background: var(--empty); border-radius: 10px; padding: 3px; margin: 4px 0 12px; }
+  .seg button { flex: 1; border: 0; background: transparent; color: var(--text); padding: 7px; border-radius: 8px; font: inherit; font-size: 14px; }
+  .seg button.on { background: var(--card); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+  .bars { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; }
+  .barrow { display: grid; grid-template-columns: 92px 1fr 44px; align-items: center; gap: 8px; margin: 8px 0; font-size: 14px; }
+  .bartrack { height: 12px; background: var(--empty); border-radius: 99px; overflow: hidden; }
+  .bartrack div { height: 100%; background: var(--accent); border-radius: 99px; }
+  .barrow .pct { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .heat { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin-bottom: 12px; }
+  .heat .title { font-weight: 600; margin-bottom: 8px; display: flex; justify-content: space-between; }
+  .grid { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 1fr); gap: 3px; }
+  .grid i { aspect-ratio: 1; border-radius: 3px; background: var(--empty); display: block; }
+  .grid i.on { background: var(--done); }
+  .grid i.future { background: transparent; }
+
+  /* History */
+  .entry { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; cursor: pointer; }
+  .entry .row { display: flex; justify-content: space-between; align-items: center; }
+  .entry .icons { font-size: 18px; letter-spacing: 2px; }
+  .entry .note { color: var(--muted); font-size: 14px; margin-top: 4px; white-space: pre-wrap; }
+
+  /* Settings */
+  .list { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .item { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .item:last-child { border-bottom: 0; }
+  .item { flex-wrap: wrap; }
+  .item .goal { flex-basis: 100%; display: flex; align-items: center; justify-content: space-between;
+    padding-left: 60px; font-size: 14px; color: var(--muted); }
+  .item select { border: 1px solid var(--line); background: var(--bg); color: var(--text); border-radius: 8px;
+    padding: 6px 8px; font: inherit; font-size: 14px; }
+  .item input { border: 1px solid var(--line); background: var(--bg); color: var(--text); border-radius: 8px; padding: 8px; font: inherit; }
+  .item input.em { width: 52px; text-align: center; }
+  .item input.nm { flex: 1; min-width: 0; }
+  .icon-btn { border: 0; background: transparent; color: var(--muted); font-size: 18px; width: 34px; height: 34px; border-radius: 8px; }
+  .icon-btn.del { color: var(--danger); }
+  .icon-btn:disabled { opacity: .2; }
+  .btn { display: block; width: 100%; padding: 13px; border-radius: 12px; border: 1px solid var(--line);
+    background: var(--card); color: var(--text); font: inherit; font-weight: 600; margin-top: 10px; }
+  .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btn.danger { color: var(--danger); }
+
+  /* Tabs */
+  nav { position: fixed; bottom: 0; left: 0; right: 0; background: var(--card); border-top: 1px solid var(--line);
+    display: flex; padding-bottom: env(safe-area-inset-bottom); z-index: 5; }
+  nav button { flex: 1; border: 0; background: transparent; color: var(--muted); padding: 8px 0 10px; font: inherit; font-size: 11px; }
+  nav button span { display: block; font-size: 22px; line-height: 1.2; filter: grayscale(1); opacity: .7; }
+  nav button.on { color: var(--accent); font-weight: 600; }
+  nav button.on span { filter: none; opacity: 1; }
+  .toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); background: var(--text); color: var(--bg);
+    padding: 10px 16px; border-radius: 99px; font-size: 14px; opacity: 0; white-space: nowrap; transition: opacity .2s; pointer-events: none; z-index: 9; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<main>
+  <!-- TODAY -->
+  <section id="v-today" class="view active">
+    <div id="backupBanner"></div>
+    <div class="datebar">
+      <button id="prevDay" aria-label="Previous day">‹</button>
+      <div class="label"><b id="dayTitle">Today</b><span id="daySub"></span></div>
+      <button id="nextDay" aria-label="Next day">›</button>
+    </div>
+    <div class="progress"><div id="progressBar"></div></div>
+    <div class="habits" id="habitGrid"></div>
+    <h2>Notes</h2>
+    <textarea id="note" placeholder="How was today? Waves, lifts, what you read…"></textarea>
+    <div class="saved" id="savedMsg"></div>
+  </section>
+
+  <!-- STATS -->
+  <section id="v-stats" class="view">
+    <h1>Trends</h1>
+    <p class="muted" style="margin-top:0">Streaks count the weeks in a row you hit your weekly goal. Weeks start on Monday.</p>
+    <div class="cards" id="streakCards"></div>
+    <h2>Completion</h2>
+    <p class="muted" style="margin:-4px 0 8px;font-size:14px">Days done compared with your weekly goal over that stretch.</p>
+    <div class="seg" id="rangeSeg">
+      <button data-days="7" class="on">7 days</button>
+      <button data-days="30">30 days</button>
+      <button data-days="90">90 days</button>
+    </div>
+    <div class="bars" id="bars"></div>
+    <h2>Last 12 weeks</h2>
+    <div id="heatmaps"></div>
+  </section>
+
+  <!-- HISTORY -->
+  <section id="v-history" class="view">
+    <h1>History</h1>
+    <p class="muted" style="margin-top:0">Tap a day to edit it.</p>
+    <div id="historyList"></div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="v-settings" class="view">
+    <h1>Settings</h1>
+    <h2>Habits</h2>
+    <div class="list" id="habitList"></div>
+    <button class="btn" id="addHabit">+ Add habit</button>
+    <h2>Your data</h2>
+    <p class="muted" style="margin-top:0;font-size:14px">Everything is saved only on this phone. The app reminds you to back up every 30 days.</p>
+    <p style="margin:0;font-size:14px;font-weight:600" id="lastBackup"></p>
+    <button class="btn primary" id="exportCsv">Export CSV (for Excel / Sheets)</button>
+    <button class="btn" id="exportJson">Download full backup</button>
+    <button class="btn" id="importJson">Restore from backup…</button>
+    <input type="file" id="importFile" accept="application/json,.json" hidden>
+    <button class="btn danger" id="resetAll">Erase all data</button>
+  </section>
+</main>
+
+<nav>
+  <button data-view="today" class="on"><span>✅</span>Today</button>
+  <button data-view="stats"><span>📈</span>Trends</button>
+  <button data-view="history"><span>🗓️</span>History</button>
+  <button data-view="settings"><span>⚙️</span>Settings</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const KEY = 'dailyTracker.v1';
+  const DEFAULT = {
+    habits: [
+      { id: 'surf', name: 'Surfing', emoji: '🏄', goal: 3 },
+      { id: 'lift', name: 'Lifting', emoji: '🏋️', goal: 4 },
+      { id: 'read', name: 'Read', emoji: '📖', goal: 7 },
+      { id: 'meditate', name: 'Meditate / pray', emoji: '🙏', goal: 7 },
+    ],
+    days: {} // "YYYY-MM-DD": { done: { habitId: true }, note: "" }
+    // also: firstUse, lastBackup, backupSnoozeUntil ("YYYY-MM-DD")
+  };
+  const DEFAULT_GOALS = { surf: 3, lift: 4, read: 7, meditate: 7 };
+
+  // ---------- storage ----------
+  let state;
+  // Fills in anything missing (e.g. goals in an older backup).
+  function normalize(s) {
+    s.habits.forEach(h => {
+      const g = Math.round(+h.goal);
+      h.goal = g >= 1 && g <= 7 ? g : (DEFAULT_GOALS[h.id] || 7);
+    });
+    if (!s.firstUse) s.firstUse = todayKey();
+    return s;
+  }
+  function load() {
+    let raw = null;
+    try {
+      raw = localStorage.getItem(KEY);
+      state = raw ? JSON.parse(raw) : structuredClone(DEFAULT);
+    } catch { state = structuredClone(DEFAULT); }
+    if (!state || !Array.isArray(state.habits) || typeof state.days !== 'object') state = structuredClone(DEFAULT);
+    normalize(state);
+    if (!raw) save();
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); return true; }
+    catch { toast('Could not save on this device'); return false; }
+  }
+  // Ask the browser not to clear our data under storage pressure.
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+  // ---------- dates ----------
+  const pad = n => String(n).padStart(2, '0');
+  const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const fromKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+  const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  const todayKey = () => keyOf(new Date());
+  let current = todayKey();
+
+  function dayEntry(k) { return state.days[k] || { done: {}, note: '' }; }
+  function setEntry(k, e) {
+    const empty = !e.note && !Object.values(e.done).some(Boolean);
+    if (empty) delete state.days[k]; else state.days[k] = e;
+    save();
+  }
+  const isDone = (k, id) => !!(state.days[k] && state.days[k].done[id]);
+  // Weeks run Monday to Sunday.
+  const weekStart = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
+  function weekCount(id, monday) {
+    let n = 0; for (let i = 0; i < 7; i++) if (isDone(keyOf(addDays(monday, i)), id)) n++; return n;
+  }
+  const daysBetween = (a, b) => Math.round((fromKey(b) - fromKey(a)) / 86400000);
+
+  // ---------- UI helpers ----------
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let toastTimer;
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+  }
+  function haptic() { if (navigator.vibrate) navigator.vibrate(10); }
+
+  // ---------- Today ----------
+  function renderToday() {
+    const d = fromKey(current), t = todayKey();
+    const diff = Math.round((fromKey(t) - d) / 86400000);
+    $('dayTitle').textContent = diff === 0 ? 'Today' : diff === 1 ? 'Yesterday' : d.toLocaleDateString(undefined, { weekday: 'long' });
+    $('daySub').textContent = d.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
+    $('nextDay').disabled = current >= t;
+
+    const e = dayEntry(current);
+    const mon = weekStart(d);
+    const wkLabel = keyOf(mon) === keyOf(weekStart(new Date())) ? 'this week' : 'that week';
+    $('habitGrid').innerHTML = state.habits.map(h => {
+      const n = weekCount(h.id, mon), met = n >= h.goal;
+      const dots = Array.from({ length: h.goal }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('');
+      return `
+      <button class="habit ${e.done[h.id] ? 'on' : ''} ${met ? 'met' : ''}" data-id="${esc(h.id)}" aria-pressed="${!!e.done[h.id]}">
+        <span class="emoji">${esc(h.emoji || '•')}</span>
+        <span class="name">${esc(h.name)}</span>
+        <span class="check">${e.done[h.id] ? '✓ Done' : 'Tap when done'}</span>
+        <span class="week" aria-hidden="true">${dots}</span>
+        <span class="wk">${met ? `${n}/${h.goal} ${wkLabel} ✓` : `${n} of ${h.goal} ${wkLabel}`}</span>
+      </button>`;
+    }).join('');
+    renderBanner();
+    const doneCount = state.habits.filter(h => e.done[h.id]).length;
+    $('progressBar').style.width = state.habits.length ? (doneCount / state.habits.length * 100) + '%' : '0';
+    if (document.activeElement !== $('note')) $('note').value = e.note || '';
+    $('savedMsg').textContent = '';
+  }
+  $('habitGrid').addEventListener('click', ev => {
+    const b = ev.target.closest('.habit'); if (!b) return;
+    const e = dayEntry(current); const id = b.dataset.id;
+    e.done = { ...e.done, [id]: !e.done[id] };
+    if (!e.done[id]) delete e.done[id];
+    setEntry(current, e); haptic(); renderToday();
+    if (!e.done[id]) return;
+    const h = state.habits.find(x => x.id === id);
+    const all = state.habits.every(x => e.done[x.id]);
+    if (h && weekCount(id, weekStart(fromKey(current))) === h.goal) toast(`Weekly ${h.name} goal hit 🎉`);
+    else if (all) toast('All done today 🎉');
+  });
+  let noteTimer;
+  $('note').addEventListener('input', () => {
+    clearTimeout(noteTimer);
+    $('savedMsg').textContent = 'Saving…';
+    noteTimer = setTimeout(() => {
+      const e = dayEntry(current); e.note = $('note').value; setEntry(current, e);
+      $('savedMsg').textContent = 'Saved';
+    }, 400);
+  });
+  function goDay(n) {
+    const next = keyOf(addDays(fromKey(current), n));
+    if (next > todayKey()) return;
+    flushNote(); current = next; renderToday();
+  }
+  function flushNote() {
+    if (noteTimer) { clearTimeout(noteTimer); noteTimer = null;
+      const e = dayEntry(current); e.note = $('note').value; setEntry(current, e); }
+  }
+  $('prevDay').onclick = () => goDay(-1);
+  $('nextDay').onclick = () => goDay(1);
+  // Swipe left/right on the Today view to change day.
+  let sx = null;
+  $('v-today').addEventListener('touchstart', e => { if (e.target.tagName !== 'TEXTAREA') sx = e.touches[0].clientX; }, { passive: true });
+  $('v-today').addEventListener('touchend', e => {
+    if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; sx = null;
+    if (Math.abs(dx) > 70) goDay(dx > 0 ? -1 : 1);
+  });
+
+  // ---------- Stats ----------
+  let range = 7;
+  // Week streaks: consecutive weeks where the habit hit its goal.
+  // The current week counts once the goal is reached; until then, it doesn't break the streak.
+  function weekStreaks(h) {
+    const thisMon = weekStart(new Date());
+    let mon = weekCount(h.id, thisMon) >= h.goal ? thisMon : addDays(thisMon, -7);
+    let cur = 0; while (weekCount(h.id, mon) >= h.goal) { cur++; mon = addDays(mon, -7); }
+    const keys = Object.keys(state.days).filter(k => state.days[k].done[h.id]).sort();
+    let best = 0, run = 0;
+    if (keys.length) {
+      for (let m = weekStart(fromKey(keys[0])); m <= thisMon; m = addDays(m, 7)) {
+        if (weekCount(h.id, m) >= h.goal) { run++; best = Math.max(best, run); }
+        else if (keyOf(m) !== keyOf(thisMon)) run = 0;
+      }
+    }
+    return { cur, best, thisWeek: weekCount(h.id, thisMon) };
+  }
+  function renderStats() {
+    $('streakCards').innerHTML = state.habits.map(h => {
+      const s = weekStreaks(h);
+      return `<div class="stat"><div class="top">${esc(h.emoji)} ${esc(h.name)}</div>
+        <div class="big">${s.cur} <span class="sub">week${s.cur === 1 ? '' : 's'}</span></div>
+        <div class="sub">This week ${s.thisWeek}/${h.goal}${s.thisWeek >= h.goal ? ' ✓' : ''} · Best ${s.best}</div></div>`;
+    }).join('');
+
+    const t = new Date();
+    $('bars').innerHTML = state.habits.map(h => {
+      let n = 0; for (let i = 0; i < range; i++) if (isDone(keyOf(addDays(t, -i)), h.id)) n++;
+      const target = Math.max(1, Math.round(h.goal * range / 7));
+      const pct = Math.min(100, Math.round(n / target * 100));
+      return `<div class="barrow"><span>${esc(h.emoji)} ${esc(h.name)}</span>
+        <div class="bartrack"><div style="width:${pct}%"></div></div>
+        <span class="pct">${n}/${target}</span></div>`;
+    }).join('');
+
+    // 12-week heatmap, columns = weeks starting Monday, rows = Mon..Sun
+    const end = new Date(t); const start = addDays(weekStart(end), -77);
+    $('heatmaps').innerHTML = state.habits.map(h => {
+      let cells = '', count = 0;
+      for (let i = 0; i < 84; i++) {
+        const d = addDays(start, i), k = keyOf(d);
+        if (d > end) { cells += '<i class="future"></i>'; continue; }
+        const on = isDone(k, h.id); if (on) count++;
+        cells += `<i class="${on ? 'on' : ''}" title="${k}"></i>`;
+      }
+      return `<div class="heat"><div class="title"><span>${esc(h.emoji)} ${esc(h.name)}</span>
+        <span class="muted" style="font-weight:400">${count} days</span></div><div class="grid">${cells}</div></div>`;
+    }).join('');
+  }
+  $('rangeSeg').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    range = +b.dataset.days;
+    [...$('rangeSeg').children].forEach(x => x.classList.toggle('on', x === b));
+    renderStats();
+  });
+
+  // ---------- History ----------
+  function renderHistory() {
+    const keys = Object.keys(state.days).sort().reverse();
+    if (!keys.length) { $('historyList').innerHTML = '<p class="muted">Nothing logged yet. Tap a habit on the Today tab to start.</p>'; return; }
+    $('historyList').innerHTML = keys.map(k => {
+      const e = state.days[k];
+      const icons = state.habits.filter(h => e.done[h.id]).map(h => esc(h.emoji)).join('');
+      const n = state.habits.filter(h => e.done[h.id]).length;
+      return `<div class="entry" data-k="${k}"><div class="row">
+        <b>${fromKey(k).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</b>
+        <span class="icons">${icons || '<span class="muted" style="font-size:13px">no habits</span>'}</span></div>
+        <div class="sub muted" style="font-size:13px">${n}/${state.habits.length} habits</div>
+        ${e.note ? `<div class="note">${esc(e.note)}</div>` : ''}</div>`;
+    }).join('');
+  }
+  $('historyList').addEventListener('click', e => {
+    const el = e.target.closest('.entry'); if (!el) return;
+    current = el.dataset.k; show('today');
+  });
+
+  // ---------- Settings ----------
+  function renderSettings() {
+    $('habitList').innerHTML = state.habits.map((h, i) => `
+      <div class="item" data-i="${i}">
+        <input class="em" value="${esc(h.emoji)}" maxlength="4" aria-label="Emoji">
+        <input class="nm" value="${esc(h.name)}" aria-label="Habit name">
+        <button class="icon-btn up" aria-label="Move up" ${i === 0 ? 'disabled' : ''}>↑</button>
+        <button class="icon-btn del" aria-label="Delete">✕</button>
+        <div class="goal"><span>Weekly goal</span>
+          <select class="gl" aria-label="Weekly goal for ${esc(h.name)}">
+            ${[1, 2, 3, 4, 5, 6, 7].map(n => `<option value="${n}" ${n === h.goal ? 'selected' : ''}>${n === 7 ? 'Every day' : n + '× a week'}</option>`).join('')}
+          </select></div>
+      </div>`).join('');
+    $('lastBackup').textContent = state.lastBackup
+      ? 'Last backup: ' + fromKey(state.lastBackup).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })
+      : 'No backup yet.';
+  }
+  $('habitList').addEventListener('change', e => {
+    const row = e.target.closest('.item'); if (!row) return;
+    const h = state.habits[+row.dataset.i];
+    if (e.target.classList.contains('em')) h.emoji = e.target.value.trim() || '•';
+    if (e.target.classList.contains('nm')) h.name = e.target.value.trim() || 'Habit';
+    if (e.target.classList.contains('gl')) h.goal = +e.target.value;
+    save(); toast('Saved');
+  });
+  $('habitList').addEventListener('click', e => {
+    const row = e.target.closest('.item'); if (!row) return; const i = +row.dataset.i;
+    if (e.target.classList.contains('up') && i > 0) {
+      [state.habits[i - 1], state.habits[i]] = [state.habits[i], state.habits[i - 1]]; save(); renderSettings();
+    }
+    if (e.target.classList.contains('del')) {
+      if (!confirm(`Remove "${state.habits[i].name}"? Past check-offs stay in your backup but won't show.`)) return;
+      state.habits.splice(i, 1); save(); renderSettings();
+    }
+  });
+  $('addHabit').onclick = () => {
+    const name = prompt('Habit name (e.g. Stretch, Journal, 8 hours sleep)'); if (!name || !name.trim()) return;
+    const emoji = prompt('Pick an emoji for it', '⭐') || '⭐';
+    const g = parseInt(prompt('How many days a week is your goal? (1–7)', '7'), 10);
+    state.habits.push({ id: 'h' + Date.now().toString(36), name: name.trim(), emoji: emoji.trim(), goal: g >= 1 && g <= 7 ? g : 7 });
+    save(); renderSettings(); toast('Habit added');
+  };
+
+  // Resolves true if the file was saved/shared, false if the share sheet was cancelled.
+  function download(name, text, type) {
+    const blob = new Blob([text], { type });
+    const file = new File([blob], name, { type });
+    // On iPhone, the share sheet lets you save to Files, AirDrop or email it.
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      return navigator.share({ files: [file], title: name }).then(() => true, () => false);
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    return Promise.resolve(true);
+  }
+  function backup() {
+    download(`daily-tracker-backup-${todayKey()}.json`, JSON.stringify(state, null, 2), 'application/json').then(ok => {
+      if (!ok) return;
+      state.lastBackup = todayKey(); delete state.backupSnoozeUntil;
+      save(); renderBanner(); renderSettings(); toast('Backup saved');
+    });
+  }
+
+  // ---------- Backup reminder ----------
+  const BACKUP_EVERY = 30, SNOOZE_DAYS = 7;
+  function renderBanner() {
+    const el = $('backupBanner'), t = todayKey();
+    const ref = state.lastBackup || state.firstUse;
+    const age = daysBetween(ref, t);
+    const loggedSince = Object.keys(state.days).some(k => k >= ref);
+    const snoozed = state.backupSnoozeUntil && state.backupSnoozeUntil > t;
+    if (age < BACKUP_EVERY || !loggedSince || snoozed) { el.innerHTML = ''; return; }
+    const msg = state.lastBackup
+      ? `It's been ${age} days since your last backup.`
+      : `You've been tracking for ${age} days without a backup.`;
+    el.innerHTML = `<div class="banner" role="status"><p>💾 ${msg} Your data lives only on this phone, so save a copy to Files or iCloud.</p>
+      <div class="row"><button class="primary" data-act="now">Back up now</button><button data-act="later">Remind me in a week</button></div></div>`;
+  }
+  $('backupBanner').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.act === 'now') backup();
+    if (b.dataset.act === 'later') {
+      state.backupSnoozeUntil = keyOf(addDays(new Date(), SNOOZE_DAYS)); save(); renderBanner();
+    }
+  });
+  const csvCell = v => /[",\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+  $('exportCsv').onclick = () => {
+    const keys = Object.keys(state.days).sort();
+    const header = ['Date', ...state.habits.map(h => h.name), 'Habits done', 'Note'];
+    const rows = keys.map(k => {
+      const e = state.days[k]; const vals = state.habits.map(h => e.done[h.id] ? 1 : 0);
+      return [k, ...vals, vals.reduce((a, b) => a + b, 0), e.note || ''];
+    });
+    download(`daily-tracker-${todayKey()}.csv`, [header, ...rows].map(r => r.map(csvCell).join(',')).join('\n'), 'text/csv');
+  };
+  $('exportJson').onclick = backup;
+  $('importJson').onclick = () => $('importFile').click();
+  $('importFile').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      if (!data || !Array.isArray(data.habits) || !data.days || typeof data.days !== 'object') throw 0;
+      if (!confirm('Replace everything on this phone with this backup?')) return;
+      state = normalize(data); state.lastBackup = todayKey(); delete state.backupSnoozeUntil;
+      save(); renderAll(); toast('Backup restored');
+    } catch { alert("That file doesn't look like a Daily Tracker backup."); }
+    e.target.value = '';
+  };
+  $('resetAll').onclick = () => {
+    if (!confirm('Erase every day you have logged? This cannot be undone. Export a backup first if unsure.')) return;
+    state = normalize(structuredClone(DEFAULT)); save(); renderAll(); toast('All data erased');
+  };
+
+  // ---------- navigation ----------
+  const renders = { today: renderToday, stats: renderStats, history: renderHistory, settings: renderSettings };
+  function show(name) {
+    flushNote();
+    document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'v-' + name));
+    document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.view === name));
+    renders[name](); window.scrollTo(0, 0);
+  }
+  document.querySelector('nav').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.view === 'today' && document.querySelector('#v-today.active')) { current = todayKey(); }
+    show(b.dataset.view);
+  });
+  function renderAll() { Object.values(renders).forEach(f => f()); }
+
+  // When reopened from the home screen on a new day, jump to today.
+  let lastSeen = todayKey();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && todayKey() !== lastSeen) { lastSeen = todayKey(); current = lastSeen; renderAll(); }
+    if (document.visibilityState === 'hidden') flushNote();
+  });
+
+  load(); renderAll();
+
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>
